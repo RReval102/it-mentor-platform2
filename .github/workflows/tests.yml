@@ -1,0 +1,111 @@
+name: Tests → Allure → GitHub Pages
+
+# API-тесты (Jest + Supertest + MongoDB) → Allure-отчёт, React-фронт → сайт.
+# Сводка по API — на странице запуска, полный отчёт — на Pages: /allure-report/
+# Pages должен быть переключён на источник «GitHub Actions» (Settings → Pages).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5 # только для сводки ci/junit_summary.py
+        with:
+          python-version: "3.12"
+
+      # ---------- API: Node.js / Express / MongoDB ----------
+      - name: Установка зависимостей backend
+        working-directory: backend
+        run: npm install --no-audit --no-fund
+
+      - name: API-тесты (Jest + Supertest → MongoDB)
+        id: api
+        continue-on-error: true # отчёт публикуем и при падении; job всё равно станет красным в конце
+        working-directory: backend
+        env:
+          TEST_MONGO_URL: mongodb://localhost:27017/itmentor_test
+        run: npm test -- --verbose
+
+      - name: Сводка API-тестов
+        if: always()
+        run: python ci/junit_summary.py backend/test-results/api-junit.xml "API-тесты · Node.js / Express / MongoDB" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Allure-отчёт
+        if: always()
+        working-directory: backend
+        run: npx allure generate allure-results -o ../allure-report --clean
+
+      # ---------- Фронтенд и сайт ----------
+      - name: Сборка React-фронтенда
+        if: always()
+        working-directory: frontend
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Сборка сайта для Pages
+        if: always()
+        run: |
+          mkdir -p _site
+          cp -r frontend/dist/. _site/
+          # SPA на BrowserRouter: прямые ссылки вроде /certificate отдаём через index.html
+          cp _site/index.html _site/404.html
+          cp -r allure-report _site/allure-report
+          echo "### 📊 Allure-отчёт: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/allure-report/" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-pages-artifact@v4
+        if: always()
+        with:
+          path: _site
+
+      - name: Итог API-тестов
+        if: steps.api.outcome == 'failure'
+        run: |
+          echo "::error::API-тесты упали — смотри сводку выше и Allure-отчёт"
+          exit 1
+
+  deploy:
+    needs: test
+    # Публикуем и при упавших тестах — чтобы отчёт с ошибками был виден на Pages
+    if: ${{ always() && needs.test.result != 'cancelled' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Публикация на GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
