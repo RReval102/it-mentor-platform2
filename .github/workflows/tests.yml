@@ -36,13 +36,13 @@ jobs:
           --health-retries 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
 
-      - uses: actions/setup-python@v5 # только для сводки ci/junit_summary.py
+      - uses: actions/setup-python@v6 # только для сводки ci/junit_summary.py
         with:
           python-version: "3.12"
 

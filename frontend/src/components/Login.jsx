@@ -49,6 +49,10 @@ function Login({ onLogin }) {
           <p className="error-msg" id="loginError">{error}</p>
           <button type="submit" className="btn primary full-width">Войти</button>
         </form>
+        <p className="report-links">
+          <a href={`${import.meta.env.BASE_URL}allure-report/`}>Отчёт об автотестах (Allure)</a>
+          <a href="https://github.com/RReval102/it-mentor-platform2/actions" target="_blank" rel="noopener">Запуски тестов в GitHub Actions</a>
+        </p>
       </div>
     </section>
   );

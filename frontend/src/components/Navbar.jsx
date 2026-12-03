@@ -9,7 +9,8 @@ function Navbar({ currentUser, onLogout }) {
         <span className="logo-icon">{'{'}{'}'}</span> IT Mentor
       </div>
       <div className="nav-links" id="navLinks">
-        {/* Dynamic links based on role can be added here */}
+        <a href={`${import.meta.env.BASE_URL}allure-report/`}>Отчёт об автотестах</a>
+        <a href="https://github.com/RReval102/it-mentor-platform2/actions" target="_blank" rel="noopener">Запуски CI</a>
       </div>
       <div className="user-profile">
         <span className="role-badge" id="userRoleBadge">
